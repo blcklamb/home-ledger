@@ -40,7 +40,7 @@ function login(who: string): string {
 function add(token: string, patch: object = {}) {
   return call({
     action: 'addTransaction', token, requestId: randomUUID(), date: '2026-12-27',
-    amount: 12_500, category: '생활·식비', merchant: '망원시장', ...patch,
+    amount: 12_500, category: '장보기', merchant: '망원시장', ...patch,
   });
 }
 
@@ -103,6 +103,28 @@ describe('거래 저장', () => {
     expect(list.transactions[0]).toMatchObject({ amount: 12_500, scope: '공동', merchant: '망원시장' });
   });
 
+  it.each([
+    ['장보기', '공동'], ['외식·배달', '공동'], ['카페·간식', '공동'], ['생활용품', '공동'],
+    ['월세·이자', '공동'], ['공과금', '공동'], ['데이트', '공동'], ['여행', '공동'],
+    ['교통', '개인'], ['통신', '개인'], ['OTT·구독', '개인'], ['보장보험료', '개인'],
+    ['쇼핑·미용', '개인'], ['의료·건강', '개인'], ['자기계발·취미', '개인'], ['경조사·선물', '개인'], ['용돈', '개인'],
+  ])('%s의 기본 공개 범위는 %s이다', (category, scope) => {
+    expect(add(login('owner'), { category }).ok).toBe(true);
+    expect(store.transactions.all()[0]).toMatchObject({ category, scope });
+  });
+
+  it.each(['생활·식비', '데이트·여행', '통신·교통'])(
+    '나누기 전 분류 %s로는 새로 저장할 수 없지만 기존 내역은 그대로 보인다', (category) => {
+      const token = login('owner');
+      expect(add(token, { category }).error.code).toBe('INVALID_INPUT');
+      store.transactions.append({
+        id: 'before-split', date: '2026-12-27', amount: 500, category, scope: '공동',
+        memberId: 'owner', merchant: '', memo: '', source: '단축어',
+      });
+      const list = call({ action: 'listTransactions', token, month: '2026-12' }).data;
+      expect(list.transactions).toMatchObject([{ category, amount: 500 }]);
+    });
+
   it('날짜가 없으면 한국 시간의 오늘로 저장한다', () => {
     const token = login('owner');
     now = new Date('2026-12-31T15:00:00Z');
@@ -118,9 +140,23 @@ describe('거래 저장', () => {
     expect(store.transactions.all()).toHaveLength(1);
   });
 
+  it.each([['500', 500], [' 12,500 ', 12_500], ['12500원', 12_500], ['1,000,000,000', 1_000_000_000]])(
+    '단축어가 글자로 보낸 금액 %j을 숫자 %i로 저장한다', (amount, expected) => {
+      expect(add(login('owner'), { amount }).ok).toBe(true);
+      expect(store.transactions.all()[0]?.amount).toBe(expected);
+    });
+
+  it.each([undefined, null, '', '  '])('금액이 %j이면 값이 전달되지 않았다고 알려준다', (amount) => {
+    const result = add(login('owner'), { amount });
+    expect(result.error).toEqual({ code: 'INVALID_INPUT', message: '금액이 비어 있습니다. 단축어라면 amount 값에 입력 결과를 연결해 주세요' });
+    expect(store.transactions.all()).toHaveLength(0);
+  });
+
   it.each([
     ['0원', { amount: 0 }], ['음수', { amount: -1 }], ['소수', { amount: 10.5 }],
-    ['문자 금액', { amount: '12500' }], ['한도 초과', { amount: 1_000_000_001 }],
+    ['숫자가 아닌 금액', { amount: '만원' }], ['소수 문자', { amount: '10.5' }], ['음수 문자', { amount: '-500' }],
+    ['잘못 끊은 쉼표', { amount: '1,2' }], ['지수 표기', { amount: '1e3' }], ['목록 금액', { amount: [500] }],
+    ['한도 초과', { amount: 1_000_000_001 }], ['한도 초과 문자', { amount: '1,000,000,001' }],
     ['없는 날짜', { date: '2026-02-30' }], ['없는 분류', { category: '기타등등' }],
     ['잘못된 공개 범위', { scope: '모두' }], ['짧은 요청 ID', { requestId: 'a' }],
     ['너무 긴 가맹점', { merchant: '가'.repeat(101) }],

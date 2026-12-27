@@ -1,6 +1,6 @@
 import './style.css';
 import { koreanDate } from '../shared/date.ts';
-import { CATEGORIES, defaultScope, type Scope, type Transaction } from '../shared/transaction.ts';
+import { CATEGORY_GROUPS, defaultScope, type Scope, type Transaction } from '../shared/transaction.ts';
 import { request, RequestError } from './api.ts';
 import { showGoogleButton } from './google-login.ts';
 
@@ -139,7 +139,12 @@ async function showLedger(): Promise<void> {
   await loadDevices();
 }
 
-category.append(...CATEGORIES.map(({ name }) => new Option(name, name)));
+category.append(...CATEGORY_GROUPS.map(({ name, categories }) => {
+  const group = document.createElement('optgroup');
+  group.label = name;
+  group.append(...categories.map((item) => new Option(item, item)));
+  return group;
+}));
 category.addEventListener('change', () => setScope(defaultScope(category.value) ?? '공동'));
 entry.addEventListener('change', describeScope);
 amount.addEventListener('input', () => {
