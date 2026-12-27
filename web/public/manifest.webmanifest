@@ -1,0 +1,9 @@
+{
+  "name": "집 마련 가계부",
+  "short_name": "가계부",
+  "lang": "ko",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fafaf8",
+  "theme_color": "#fafaf8"
+}

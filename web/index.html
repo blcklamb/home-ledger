@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fafaf8">
+  <meta name="apple-mobile-web-app-title" content="가계부">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>집 마련 가계부</title>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>집 마련 가계부</h1>
+      <button id="logout" class="text-button" type="button" hidden>로그아웃</button>
+    </header>
+    <p id="notice" role="status" aria-live="polite" hidden></p>
+
+    <section id="login" hidden>
+      <h2>로그인</h2>
+      <p class="muted">가계부에 등록된 구글 계정을 선택하세요.</p>
+      <div id="google-button"></div>
+    </section>
+
+    <div id="ledger" hidden>
+      <form id="entry">
+        <h2>지출 입력</h2>
+        <label for="amount">금액</label>
+        <div class="amount"><input id="amount" inputmode="numeric" autocomplete="off" placeholder="0" required><span>원</span></div>
+        <div class="pair">
+          <div><label for="category">분류</label><select id="category"></select></div>
+          <div><label for="date">날짜</label><input id="date" type="date" required></div>
+        </div>
+        <fieldset>
+          <legend>공개 범위</legend>
+          <label><input type="radio" name="scope" value="공동"> 공동</label>
+          <label><input type="radio" name="scope" value="개인"> 개인</label>
+        </fieldset>
+        <p id="scope-help" class="muted"></p>
+        <label for="merchant">사용처 <span class="muted">선택</span></label>
+        <input id="merchant" maxlength="100" autocomplete="off">
+        <button class="primary" type="submit">지출 저장</button>
+      </form>
+
+      <section aria-labelledby="history-title">
+        <h2 id="history-title">이번 달 내역</h2>
+        <p id="history-state" class="muted"></p>
+        <button id="retry" type="button" hidden>내역 다시 불러오기</button>
+        <ul id="history"></ul>
+      </section>
+
+      <section aria-labelledby="device-title">
+        <h2 id="device-title">아이폰 단축어 연결</h2>
+        <p class="muted">토큰은 거래 추가에만 쓸 수 있고, 만든 직후 한 번만 표시됩니다.</p>
+        <form id="device" class="inline">
+          <label class="visually-hidden" for="device-label">기기 이름</label>
+          <input id="device-label" maxlength="40" placeholder="기기 이름 (예: 내 아이폰)" required>
+          <button type="submit">토큰 만들기</button>
+        </form>
+        <div id="device-result" hidden>
+          <label for="device-token">새 토큰</label>
+          <div class="inline"><input id="device-token" readonly><button id="copy-token" type="button">복사</button></div>
+        </div>
+        <ul id="devices"></ul>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
