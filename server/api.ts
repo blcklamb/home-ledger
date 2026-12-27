@@ -164,6 +164,8 @@ export function createApi(deps: ApiDeps): Api {
     ['deleteAsset', signedIn(planning.deleteAsset)],
     ['saveGoal', signedIn(planning.saveGoal)],
     ['savePlan', signedIn(planning.savePlan)],
+    ['saveRecurring', signedIn(planning.saveRecurring)],
+    ['deleteRecurring', signedIn(planning.deleteRecurring)],
     ['createDeviceToken', (request) => {
       const { member } = session(request);
       return issueToken(member.id, 'device', text(request, 'label', 40, 1), '');

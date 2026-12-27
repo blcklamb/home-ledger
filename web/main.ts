@@ -1,9 +1,9 @@
 import './style.css';
 import { koreanDate } from '../shared/date.ts';
 import type { Overview } from '../shared/overview.ts';
-import { CATEGORY_GROUPS, defaultScope, type Scope, type Transaction } from '../shared/transaction.ts';
+import { defaultScope, type Scope, type Transaction } from '../shared/transaction.ts';
 import { request, RequestError } from './api.ts';
-import { $, button, digits, element, formatMoney, row, setMoney } from './dom.ts';
+import { $, button, digits, element, fillCategories, formatMoney, row, setMoney } from './dom.ts';
 import { showGoogleButton } from './google-login.ts';
 import { renderHome } from './home.ts';
 import { won } from './pace-text.ts';
@@ -117,7 +117,7 @@ function renderHistory(transactions: Transaction[], personalTotal: number): void
     const end = item.memberId === memberId
       ? element('div', '', 'row-end', price, button('수정', `${item.merchant || item.category} ${won(item.amount)} 수정`, () => startEdit(item)))
       : element('div', '', 'row-end', price, element('span', '상대방', 'muted'));
-    return row(item.merchant || item.category, `${day} · ${item.category} · ${item.scope}`, end);
+    return row(item.merchant || item.category, `${day} · ${item.category} · ${item.scope}${item.source === '자동' ? ' · 자동' : ''}`, end);
   }));
   $('personal-form').hidden = role !== 'partner';
   setMoney($<HTMLInputElement>('personal-total'), personalTotal);
@@ -192,6 +192,7 @@ async function showLogin(): Promise<void> {
   $('home-content').hidden = true;
   $('history').replaceChildren();
   $('assets').replaceChildren();
+  $('recurring').replaceChildren();
   $('devices').replaceChildren();
   month.value = '';
   settings.reset();
@@ -224,12 +225,7 @@ async function showLedger(): Promise<void> {
   await loadOverview();
 }
 
-category.append(...CATEGORY_GROUPS.map(({ name, categories }) => {
-  const group = document.createElement('optgroup');
-  group.label = name;
-  group.append(...categories.map((item) => new Option(item, item)));
-  return group;
-}));
+fillCategories(category);
 category.addEventListener('change', () => setScope(defaultScope(category.value) ?? '공동'));
 entry.addEventListener('change', describeScope);
 for (const input of document.querySelectorAll<HTMLInputElement>('#amount, [data-money]')) {

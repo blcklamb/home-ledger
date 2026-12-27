@@ -26,6 +26,6 @@ export function memoryStore(): Store {
       { id: 'partner', role: 'partner', email: 'partner@example.com', sub: '' },
     ]),
     tokens: table(), transactions: table(), personalTotals: table(), requests: table(),
-    budgets: table(), assets: table(), goals: table(), plans: table(),
+    budgets: table(), assets: table(), goals: table(), plans: table(), recurring: table(),
   };
 }

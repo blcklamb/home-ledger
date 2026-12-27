@@ -83,12 +83,32 @@
       <div id="view-settings" data-view hidden>
       <section id="partner-notice" aria-labelledby="partner-title" hidden>
         <h2 id="partner-title">저장되는 내용</h2>
-        <p class="muted">이 가계부는 함께 쓰는 사람의 구글 시트에 저장됩니다. 공동 지출, 집 자금, 월 예산, 저축 계획과 개인 지출의 월 합계는 시트 주인이 볼 수 있습니다. 개인 지출의 사용처와 분류는 저장하지 않습니다.</p>
+        <p class="muted">이 가계부는 함께 쓰는 사람의 구글 시트에 저장됩니다. 공동 지출, 집 자금, 월 예산, 저축 계획, 고정지출과 개인 지출의 월 합계는 시트 주인이 볼 수 있습니다. 개인 지출의 사용처와 분류는 저장하지 않습니다.</p>
       </section>
       <section aria-labelledby="budget-form-title">
         <h2 id="budget-form-title">월 예산</h2>
         <p class="muted">내가 쓴 지출만 이 예산에서 뺍니다. 하루에 쓸 돈은 식비·생활과 용돈으로 계산합니다.</p>
         <form id="budget-form"><div id="budget-fields"></div><button class="primary" type="submit">예산 저장</button></form>
+      </section>
+      <section aria-labelledby="recurring-title">
+        <h2 id="recurring-title">매달 고정지출</h2>
+        <p id="recurring-help" class="muted"></p>
+        <ul id="recurring"></ul>
+        <form id="recurring-form" class="fields">
+          <label for="recurring-name">이름</label>
+          <input id="recurring-name" maxlength="40" autocomplete="off" placeholder="예: 월세" required>
+          <label for="recurring-category">분류</label>
+          <select id="recurring-category" required></select>
+          <div class="pair">
+            <div><label for="recurring-amount">금액 (원)</label><input id="recurring-amount" data-money inputmode="numeric" autocomplete="off" required></div>
+            <div><label for="recurring-day">매달 결제일</label><input id="recurring-day" type="number" inputmode="numeric" min="1" max="31" required></div>
+          </div>
+          <button id="recurring-submit" class="primary" type="submit">고정지출 추가</button>
+          <div class="inline actions">
+            <button id="recurring-cancel" type="button" hidden>수정 취소</button>
+            <button id="recurring-delete" class="danger" type="button" hidden>고정지출 삭제</button>
+          </div>
+        </form>
       </section>
       <section aria-labelledby="assets-title">
         <h2 id="assets-title">자산</h2>

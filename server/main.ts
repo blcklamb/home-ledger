@@ -1,5 +1,7 @@
 import { createApi } from './api.ts';
 import type { GoogleClaims } from './auth.ts';
+import { backupMonthly } from './backup.ts';
+import { koreanDate } from '../shared/date.ts';
 import { createTabs, sheetStore } from './sheet-store.ts';
 
 function setting(name: string): string {
@@ -42,12 +44,28 @@ export function setup(): void {
   }
 }
 
+/** 백업에 실패해도 이미 저장한 요청은 성공으로 응답한다. */
+function backup(book: GoogleAppsScript.Spreadsheet.Spreadsheet): void {
+  const properties = PropertiesService.getScriptProperties();
+  try {
+    backupMonthly({
+      today: koreanDate(new Date()),
+      get: (key) => properties.getProperty(key),
+      set: (key, value) => { properties.setProperty(key, value); },
+      copy: (name) => { book.copy(name); },
+    });
+  } catch (error) {
+    console.error('월 백업 실패', error instanceof Error ? error.stack : error);
+  }
+}
+
 export function doPost(event: GoogleAppsScript.Events.DoPost) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(20_000);
+    const book = SpreadsheetApp.openById(setting('SPREADSHEET_ID'));
     const api = createApi({
-      store: sheetStore(SpreadsheetApp.openById(setting('SPREADSHEET_ID'))),
+      store: sheetStore(book),
       clientId: setting('GOOGLE_CLIENT_ID'),
       now: () => new Date(),
       randomToken: () => (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''),
@@ -56,6 +74,7 @@ export function doPost(event: GoogleAppsScript.Events.DoPost) {
     });
     const result = api(event.postData?.contents ?? '');
     SpreadsheetApp.flush();
+    backup(book);
     return respond(result);
   } catch (error) {
     console.error(error instanceof Error ? error.stack : error);

@@ -1,6 +1,6 @@
 import type { BudgetKey } from '../shared/budget.ts';
 import type { AssetPurpose } from '../shared/overview.ts';
-import type { Transaction } from '../shared/transaction.ts';
+import type { Scope, Transaction } from '../shared/transaction.ts';
 
 export interface Member { id: string; role: 'owner' | 'partner'; email: string; sub: string }
 export interface Token {
@@ -15,6 +15,11 @@ export interface BudgetRow { memberId: string; key: BudgetKey; amount: number }
 export interface AssetSnapshot { id: string; memberId: string; name: string; purpose: AssetPurpose; month: string; balance: number }
 export interface Goal { id: '집'; target: number; deadline: string }
 export interface SavingPlan { memberId: string; saving: number; travel: number }
+
+/** nextMonth는 다음에 등록할 달이다. */
+export interface Recurring {
+  id: string; memberId: string; name: string; amount: number; category: string; scope: Scope; day: number; nextMonth: string;
+}
 
 export interface Table<T extends object> {
   all(): T[];
@@ -35,4 +40,5 @@ export interface Store {
   assets: Table<AssetSnapshot>;
   goals: Table<Goal>;
   plans: Table<SavingPlan>;
+  recurring: Table<Recurring>;
 }

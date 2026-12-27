@@ -29,6 +29,13 @@ export const TABS: Definitions = {
   },
   goals: { tab: '목표', columns: { id: 'ID', target: '목표액', deadline: '기한' } },
   plans: { tab: '저축계획', columns: { memberId: '구성원', saving: '월 저축', travel: '여행 적립' } },
+  recurring: {
+    tab: '고정지출',
+    columns: {
+      id: 'ID', memberId: '구성원', name: '이름', amount: '금액', category: '분류',
+      scope: '공동/개인', day: '결제일', nextMonth: '다음 등록 월',
+    },
+  },
 };
 
 function sheetTable<T extends object>(
@@ -84,6 +91,7 @@ export function sheetStore(book: GoogleAppsScript.Spreadsheet.Spreadsheet): Stor
     assets: sheetTable(book, TABS.assets.tab, TABS.assets.columns),
     goals: sheetTable(book, TABS.goals.tab, TABS.goals.columns),
     plans: sheetTable(book, TABS.plans.tab, TABS.plans.columns),
+    recurring: sheetTable(book, TABS.recurring.tab, TABS.recurring.columns),
   };
 }
 

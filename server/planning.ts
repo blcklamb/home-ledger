@@ -3,11 +3,15 @@ import { isValidMonth, koreanDate, monthsBetween } from '../shared/date.ts';
 import { projectGoal } from '../shared/goal.ts';
 import type { Overview } from '../shared/overview.ts';
 import { ApiError, text, wonOrZero, type Request } from './input.ts';
+import { createRecurring } from './recurring.ts';
 import type { Member, Store } from './store.ts';
 import { canSeeTransaction, visibleAssets } from './visibility.ts';
 
 export function createPlanning(store: Store, now: () => Date, newId: () => string) {
+  const recurring = createRecurring(store, now, newId);
+
   function overview(member: Member): Overview {
+    recurring.postDue();
     const today = koreanDate(now());
     const month = today.slice(0, 7);
     const thisMonth = store.transactions.all()
@@ -52,6 +56,7 @@ export function createPlanning(store: Store, now: () => Date, newId: () => strin
         ...projectGoal({ current: homeFund, monthly, target: goal.target, monthsLeft: monthsBetween(month, goal.deadline) }),
       } : null,
       plan: { saving: own?.saving ?? 0, travel: own?.travel ?? 0 },
+      recurring: recurring.list(member),
       transactions: thisMonth, personalTotal,
     };
   }
@@ -113,5 +118,5 @@ export function createPlanning(store: Store, now: () => Date, newId: () => strin
     return {};
   }
 
-  return { overview, saveBudgets, saveAsset, deleteAsset, saveGoal, savePlan };
+  return { overview, saveBudgets, saveAsset, deleteAsset, saveGoal, savePlan, saveRecurring: recurring.save, deleteRecurring: recurring.remove };
 }

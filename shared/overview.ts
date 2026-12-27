@@ -15,6 +15,8 @@ export interface Overview {
   homeFund: number;
   goal: (GoalProjection & { target: number; deadline: string; monthly: number }) | null;
   plan: { saving: number; travel: number };
+  /** 요청한 사람이 등록한 고정지출 */
+  recurring: { id: string; name: string; amount: number; category: string; day: number; nextDate: string }[];
   transactions: Transaction[];
   personalTotal: number;
 }

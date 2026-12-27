@@ -1,5 +1,5 @@
 import type { Overview } from '../shared/overview.ts';
-import { $, button, digits, element, formatMoney, row, setMoney } from './dom.ts';
+import { $, button, digits, element, fillCategories, formatMoney, row, setMoney } from './dom.ts';
 import { won } from './pace-text.ts';
 
 interface Actions {
@@ -33,6 +33,30 @@ export function setupSettings({ save }: Actions) {
     if (asset) field('asset-balance').focus();
   }
 
+  let editingRecurring = '';
+  function editRecurring(item: Overview['recurring'][number] | null): void {
+    editingRecurring = item?.id ?? '';
+    field('recurring-name').value = item?.name ?? '';
+    if (item) $<HTMLSelectElement>('recurring-category').value = item.category;
+    setMoney(field('recurring-amount'), item?.amount ?? null);
+    field('recurring-day').value = item ? String(item.day) : '';
+    $('recurring-submit').textContent = item ? '고정지출 수정' : '고정지출 추가';
+    $('recurring-cancel').hidden = !item;
+    $('recurring-delete').hidden = !item;
+    if (item) field('recurring-name').focus();
+  }
+
+  onSubmit('recurring-form', (submit) => save(submit, 'saveRecurring', {
+    id: editingRecurring, name: field('recurring-name').value,
+    category: $<HTMLSelectElement>('recurring-category').value,
+    amount: digits(field('recurring-amount').value), day: Number(field('recurring-day').value),
+  }, '고정지출을 저장했습니다.', () => editRecurring(null)));
+  $('recurring-cancel').addEventListener('click', () => editRecurring(null));
+  $('recurring-delete').addEventListener('click', () => {
+    if (!confirm(`'${field('recurring-name').value}' 자동 등록을 멈춥니다. 이미 등록한 지출은 남습니다.`)) return;
+    save($<HTMLButtonElement>('recurring-delete'), 'deleteRecurring', { id: editingRecurring },
+      '고정지출을 지웠습니다.', () => editRecurring(null));
+  });
   onSubmit('budget-form', (submit) => {
     const inputs = [...$('budget-fields').querySelectorAll('input')].filter((input) => input.value);
     const budgets = Object.fromEntries(inputs.map((input) => [input.name, digits(input.value)]));
@@ -52,12 +76,23 @@ export function setupSettings({ save }: Actions) {
     save($<HTMLButtonElement>('asset-delete'), 'deleteAsset', { id: editing }, '자산을 지웠습니다.', () => editAsset(null));
   });
 
-  const render = ({ role, budgets, plan, goal, assets }: Overview): void => {
+  const render = ({ role, recurring, budgets, plan, goal, assets }: Overview): void => {
     const isPartner = role === 'partner';
     $('partner-notice').hidden = !isPartner;
     $<HTMLOptionElement>('asset-private').disabled = isPartner;
     $('assets-help').textContent = isPartner ? '집 자금만 등록하세요. 두 사람이 함께 봅니다.'
       : '집 자금은 두 사람이 함께 보고, 그 밖의 자산은 나만 봅니다.';
+    // 고르던 분류가 다시 그릴 때 바뀌지 않게, 보여줄 분류가 달라질 때만 채운다.
+    const categories = $<HTMLSelectElement>('recurring-category');
+    if (categories.dataset.role !== role) {
+      fillCategories(categories, isPartner ? '공동' : undefined);
+      categories.dataset.role = role;
+    }
+    $('recurring-help').textContent = `결제일부터 처음 앱을 열 때 지출로 등록합니다. 금액이 매달 다른 지출은 직접 입력하세요.${
+      isPartner ? ' 개인 지출은 이름이 시트에 남으므로 등록할 수 없습니다.' : ''}`;
+    $('recurring').replaceChildren(...recurring.map((item) => row(item.name,
+      `${item.category} · ${won(item.amount)} · 다음 등록 ${Number(item.nextDate.slice(5, 7))}월 ${Number(item.nextDate.slice(8))}일`,
+      button('수정', `${item.name} 고정지출 수정`, () => editRecurring(item)))));
     if (!unsaved.has('budget-form')) $('budget-fields').replaceChildren(...budgets.filter(({ kind }) => kind !== '적립').map(({ key, amount }) => {
       const input = element('input');
       input.name = key;
@@ -84,6 +119,6 @@ export function setupSettings({ save }: Actions) {
     }));
   };
   /** 로그아웃할 때 적던 내용이 다음 사람에게 보이지 않게 한다. */
-  const reset = () => { unsaved.clear(); editAsset(null); };
+  const reset = () => { unsaved.clear(); editAsset(null); editRecurring(null); };
   return { render, reset };
 }

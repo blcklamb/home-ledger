@@ -70,7 +70,7 @@ dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabul
 .money-row { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 12px; margin-bottom: 8px; font-weight: 400; font-size: 16px; }
 .money-row input, [data-money] { text-align: right; font-variant-numeric: tabular-nums; }
 .fields { margin-top: 24px; }
-.fields > input { margin-bottom: 16px; }
+.fields > input, .fields > select { margin-bottom: 16px; }
 .actions { margin-top: 12px; }
 .danger { color: var(--error); }
 nav {

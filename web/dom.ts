@@ -1,3 +1,5 @@
+import { CATEGORY_GROUPS, type Scope } from '../shared/transaction.ts';
+
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export function element<K extends keyof HTMLElementTagNameMap>(
@@ -20,6 +22,16 @@ export function button(text: string, label: string, onClick: (self: HTMLButtonEl
   node.setAttribute('aria-label', label);
   node.addEventListener('click', () => onClick(node));
   return node;
+}
+
+export function fillCategories(select: HTMLSelectElement, scope?: Scope): void {
+  const groups = CATEGORY_GROUPS.filter((group) => !scope || group.scope === scope);
+  select.replaceChildren(...groups.map(({ name, categories }) => {
+    const group = document.createElement('optgroup');
+    group.label = name;
+    group.append(...categories.map((item) => new Option(item, item)));
+    return group;
+  }));
 }
 
 export const digits = (value: string) => Number(value.replace(/\D/g, ''));

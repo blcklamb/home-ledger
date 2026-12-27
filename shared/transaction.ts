@@ -1,5 +1,5 @@
 export type Scope = '공동' | '개인';
-export type Source = '웹' | '단축어';
+export type Source = '웹' | '단축어' | '자동';
 
 export const CATEGORY_GROUPS = [
   { name: '식비·생활', scope: '공동', categories: ['장보기', '외식·배달', '카페·간식', '생활용품'] },
