@@ -22,14 +22,20 @@ export const TABS: Definitions = {
   },
   personalTotals: { tab: '개인합계', columns: { month: '월', memberId: '구성원', total: '합계' } },
   requests: { tab: '처리요청', columns: { id: 'ID' } },
+  budgets: { tab: '예산', columns: { memberId: '구성원', key: '항목', amount: '월 예산' } },
+  assets: {
+    tab: '자산',
+    columns: { id: 'ID', memberId: '구성원', name: '이름', purpose: '용도', month: '월', balance: '잔액' },
+  },
+  goals: { tab: '목표', columns: { id: 'ID', target: '목표액', deadline: '기한' } },
+  plans: { tab: '저축계획', columns: { memberId: '구성원', saving: '월 저축', travel: '여행 적립' } },
 };
 
 function sheetTable<T extends object>(
   book: GoogleAppsScript.Spreadsheet.Spreadsheet, tab: string, columns: Columns<T>,
 ): Table<T> {
   const read = () => {
-    const sheet = book.getSheetByName(tab);
-    if (!sheet) throw new Error(`'${tab}' 탭이 없습니다. setup을 실행해 주세요`);
+    const sheet = book.getSheetByName(tab) ?? createTab(book, tab, columns);
     const [headers = [], ...rows] = sheet.getDataRange().getValues();
     return { sheet, headers, rows };
   };
@@ -57,6 +63,13 @@ function sheetTable<T extends object>(
         .setValues([encodeRow(keysByColumn(headers), { ...current, ...patch })]);
       return true;
     },
+    remove: (matches) => {
+      const { sheet, headers, rows } = read();
+      const targets = rows.flatMap((row, index) => (matches(decodeRow<T>(headers, row, columns)) ? [index + 2] : []));
+      // 아래부터 지워야 남은 행의 번호가 밀리지 않는다.
+      for (const position of targets.reverse()) sheet.deleteRow(position);
+      return targets.length;
+    },
   };
 }
 
@@ -67,15 +80,23 @@ export function sheetStore(book: GoogleAppsScript.Spreadsheet.Spreadsheet): Stor
     transactions: sheetTable(book, TABS.transactions.tab, TABS.transactions.columns),
     personalTotals: sheetTable(book, TABS.personalTotals.tab, TABS.personalTotals.columns),
     requests: sheetTable(book, TABS.requests.tab, TABS.requests.columns),
+    budgets: sheetTable(book, TABS.budgets.tab, TABS.budgets.columns),
+    assets: sheetTable(book, TABS.assets.tab, TABS.assets.columns),
+    goals: sheetTable(book, TABS.goals.tab, TABS.goals.columns),
+    plans: sheetTable(book, TABS.plans.tab, TABS.plans.columns),
   };
+}
+
+function createTab(book: GoogleAppsScript.Spreadsheet.Spreadsheet, tab: string, columns: Record<string, string>) {
+  const headers = Object.values(columns);
+  const sheet = book.insertSheet(tab, book.getNumSheets());
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  return sheet;
 }
 
 export function createTabs(book: GoogleAppsScript.Spreadsheet.Spreadsheet): void {
   for (const { tab, columns } of Object.values(TABS)) {
-    if (book.getSheetByName(tab)) continue;
-    const headers = Object.values(columns);
-    const sheet = book.insertSheet(tab);
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
-    sheet.setFrozenRows(1);
+    if (!book.getSheetByName(tab)) createTab(book, tab, columns);
   }
 }

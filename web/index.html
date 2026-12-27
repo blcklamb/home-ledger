@@ -23,12 +23,30 @@
     </section>
 
     <div id="ledger" hidden>
+      <div id="view-home" data-view>
+        <p id="home-state" class="muted">불러오는 중입니다.</p>
+        <button id="retry" type="button" hidden>다시 불러오기</button>
+        <div id="home-content" hidden>
+          <section id="pace" aria-label="더 쓸 수 있는 돈"></section>
+          <section aria-labelledby="budgets-title">
+            <h2 id="budgets-title">이번 달 예산</h2>
+            <p id="budgets-empty" class="muted">정한 예산과 이번 달 지출이 없습니다.</p>
+            <ul id="budgets"></ul>
+          </section>
+          <section aria-labelledby="goal-title">
+            <h2 id="goal-title">집 자금</h2>
+            <div id="goal"></div>
+          </section>
+        </div>
+      </div>
+
+      <div id="view-entry" data-view hidden>
       <form id="entry">
-        <h2>지출 입력</h2>
+        <h2 id="entry-title">지출 입력</h2>
         <label for="amount">금액</label>
         <div class="amount"><input id="amount" inputmode="numeric" autocomplete="off" placeholder="0" required><span>원</span></div>
         <div class="pair">
-          <div><label for="category">분류</label><select id="category"></select></div>
+          <div><label for="category">분류</label><select id="category" required></select></div>
           <div><label for="date">날짜</label><input id="date" type="date" required></div>
         </div>
         <fieldset>
@@ -39,14 +57,72 @@
         <p id="scope-help" class="muted"></p>
         <label for="merchant">사용처 <span class="muted">선택</span></label>
         <input id="merchant" maxlength="100" autocomplete="off">
-        <button class="primary" type="submit">지출 저장</button>
+        <button id="entry-submit" class="primary" type="submit">지출 저장</button>
+        <div id="edit-actions" class="inline actions" hidden>
+          <button id="edit-cancel" type="button">수정 취소</button>
+          <button id="edit-delete" class="danger" type="button">지출 삭제</button>
+        </div>
       </form>
+      </div>
 
+      <div id="view-history" data-view hidden>
       <section aria-labelledby="history-title">
-        <h2 id="history-title">이번 달 내역</h2>
+        <div class="line heading">
+          <h2 id="history-title">내역</h2>
+          <div><label class="visually-hidden" for="month">볼 달</label><input id="month" type="month" required></div>
+        </div>
         <p id="history-state" class="muted"></p>
-        <button id="retry" type="button" hidden>내역 다시 불러오기</button>
+        <form id="personal-form" hidden>
+          <label for="personal-total">내 개인 지출 합계</label>
+          <div class="inline"><input id="personal-total" data-money inputmode="numeric" autocomplete="off" required><button type="submit">합계 고치기</button></div>
+        </form>
         <ul id="history"></ul>
+      </section>
+      </div>
+
+      <div id="view-settings" data-view hidden>
+      <section aria-labelledby="budget-form-title">
+        <h2 id="budget-form-title">월 예산</h2>
+        <p class="muted">내가 쓴 지출만 이 예산에서 뺍니다. 하루에 쓸 돈은 식비·생활과 용돈으로 계산합니다.</p>
+        <form id="budget-form"><div id="budget-fields"></div><button class="primary" type="submit">예산 저장</button></form>
+      </section>
+      <section aria-labelledby="assets-title">
+        <h2 id="assets-title">자산</h2>
+        <p class="muted">집 자금은 두 사람이 함께 보고, 그 밖의 자산은 나만 봅니다.</p>
+        <ul id="assets"></ul>
+        <form id="asset-form" class="fields">
+          <label for="asset-name">이름</label>
+          <input id="asset-name" maxlength="40" autocomplete="off" placeholder="예: 적금" required>
+          <div class="pair">
+            <div><label for="asset-purpose">용도</label><select id="asset-purpose"><option value="집">집 자금</option><option value="기타">나만 보는 자산</option></select></div>
+            <div><label for="asset-balance">현재 잔액 (원)</label><input id="asset-balance" data-money inputmode="numeric" autocomplete="off" required></div>
+          </div>
+          <button id="asset-submit" class="primary" type="submit">자산 추가</button>
+          <div class="inline actions">
+            <button id="asset-cancel" type="button" hidden>갱신 취소</button>
+            <button id="asset-delete" class="danger" type="button" hidden>자산 삭제</button>
+          </div>
+        </form>
+      </section>
+      <section aria-labelledby="plan-title">
+        <h2 id="plan-title">내 저축 계획</h2>
+        <form id="plan-form">
+          <div class="pair">
+            <div><label for="saving">월 저축 (원)</label><input id="saving" data-money inputmode="numeric" autocomplete="off" required></div>
+            <div><label for="travel">그중 여행 (원)</label><input id="travel" data-money inputmode="numeric" autocomplete="off" required></div>
+          </div>
+          <button class="primary" type="submit">저축 계획 저장</button>
+        </form>
+      </section>
+      <section aria-labelledby="goal-form-title">
+        <h2 id="goal-form-title">함께 정한 목표</h2>
+        <form id="goal-form">
+          <div class="pair">
+            <div><label for="target">집 자금 (원)</label><input id="target" data-money inputmode="numeric" autocomplete="off" required></div>
+            <div><label for="deadline">기한</label><input id="deadline" type="month" placeholder="2029-12" pattern="\d{4}-\d{2}" required></div>
+          </div>
+          <button class="primary" type="submit">목표 저장</button>
+        </form>
       </section>
 
       <section aria-labelledby="device-title">
@@ -63,8 +139,15 @@
         </div>
         <ul id="devices"></ul>
       </section>
+      </div>
     </div>
   </main>
+  <nav id="nav" aria-label="화면" hidden>
+    <button type="button" data-go="home">홈</button>
+    <button type="button" data-go="entry">입력</button>
+    <button type="button" data-go="history">내역</button>
+    <button type="button" data-go="settings">설정</button>
+  </nav>
   <script type="module" src="./main.ts"></script>
 </body>
 </html>

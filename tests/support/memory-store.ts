@@ -10,6 +10,12 @@ function table<T extends object>(rows: T[] = []): Table<T> {
       Object.assign(row, patch);
       return true;
     },
+    remove: (matches) => {
+      const kept = rows.filter((row) => !matches(row));
+      const removed = rows.length - kept.length;
+      rows.splice(0, rows.length, ...kept);
+      return removed;
+    },
   };
 }
 
@@ -20,5 +26,6 @@ export function memoryStore(): Store {
       { id: 'partner', role: 'partner', email: 'partner@example.com', sub: '' },
     ]),
     tokens: table(), transactions: table(), personalTotals: table(), requests: table(),
+    budgets: table(), assets: table(), goals: table(), plans: table(),
   };
 }

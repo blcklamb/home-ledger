@@ -1,12 +1,13 @@
 import { isValidDate, isValidMonth, koreanDate } from '../shared/date.ts';
 import { defaultScope, type Scope, type Transaction } from '../shared/transaction.ts';
 import { claimsAreValid, findMember, type GoogleClaims } from './auth.ts';
+import { ApiError, spentAmount, text, wonOrZero, type Request } from './input.ts';
+import { createPlanning } from './planning.ts';
 import type { Member, Store, Token } from './store.ts';
+import { canSeeTransaction } from './visibility.ts';
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
-const MAX_AMOUNT = 1_000_000_000;
 
-type ErrorCode = 'INVALID_INPUT' | 'LOGIN_DENIED' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND';
 export type ApiResult = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
 export type Api = (body: string) => ApiResult;
 
@@ -20,38 +21,11 @@ export interface ApiDeps {
   fetchClaims: (idToken: string) => GoogleClaims | null;
 }
 
-class ApiError extends Error {
-  code: ErrorCode;
-  constructor(code: ErrorCode, message: string) { super(message); this.code = code; }
-}
-
-type Request = Record<string, unknown>;
 interface Caller { member: Member; token: Token }
-
-function text(request: Request, key: string, max: number, min = 0): string {
-  const value = request[key] ?? '';
-  if (typeof value !== 'string') throw new ApiError('INVALID_INPUT', `${key} 값은 문자여야 합니다`);
-  const trimmed = value.trim();
-  if (trimmed.length < min || trimmed.length > max) throw new ApiError('INVALID_INPUT', `${key} 길이를 확인해 주세요`);
-  return trimmed;
-}
-
-/** 단축어는 입력한 숫자를 문자로 보낼 수 있어 '12,500원' 같은 표기도 받는다. */
-function parseAmount(value: unknown): number {
-  const raw = typeof value === 'string' ? value.trim() : value;
-  if (raw === undefined || raw === null || raw === '') {
-    throw new ApiError('INVALID_INPUT', '금액이 비어 있습니다. 단축어라면 amount 값에 입력 결과를 연결해 주세요');
-  }
-  const amount = typeof raw === 'string' && /^(\d+|\d{1,3}(,\d{3})+)원?$/.test(raw)
-    ? Number(raw.replace(/[,원]/g, '')) : raw;
-  if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) {
-    throw new ApiError('INVALID_INPUT', '금액은 1원 이상의 정수로 입력해 주세요');
-  }
-  return amount;
-}
 
 export function createApi(deps: ApiDeps): Api {
   const { store } = deps;
+  const planning = createPlanning(store, deps.now, () => deps.hash(deps.randomToken()).slice(0, 12));
 
   function issueToken(memberId: string, kind: Token['kind'], label: string, expiresAt: string) {
     const token = deps.randomToken();
@@ -98,10 +72,8 @@ export function createApi(deps: ApiDeps): Api {
     else store.personalTotals.append({ month, memberId, total: amount });
   }
 
-  function addTransaction(request: Request) {
-    const { member, token } = authenticate(request);
-    const id = text(request, 'requestId', 100, 8);
-    const amount = parseAmount(request.amount);
+  function transactionInput(request: Request) {
+    const amount = spentAmount(request.amount);
     const date = text(request, 'date', 10) || koreanDate(deps.now());
     if (!isValidDate(date)) throw new ApiError('INVALID_INPUT', '날짜를 확인해 주세요');
     const category = text(request, 'category', 30, 1);
@@ -109,22 +81,49 @@ export function createApi(deps: ApiDeps): Api {
     if (!fallback) throw new ApiError('INVALID_INPUT', '분류를 확인해 주세요');
     const scope = (text(request, 'scope', 2) || fallback) as Scope;
     if (scope !== '공동' && scope !== '개인') throw new ApiError('INVALID_INPUT', '공동 또는 개인을 선택해 주세요');
-    const merchant = text(request, 'merchant', 100);
-    const memo = text(request, 'memo', 300);
+    return { date, amount, category, scope, merchant: text(request, 'merchant', 100), memo: text(request, 'memo', 300) };
+  }
 
+  const keepsTotalOnly = (member: Member, scope: Scope) => member.role === 'partner' && scope === '개인';
+
+  function addTransaction(request: Request) {
+    const { member, token } = authenticate(request);
+    const id = text(request, 'requestId', 100, 8);
+    const input = transactionInput(request);
     if (store.requests.all().some((row) => row.id === id)) return { duplicate: true };
 
-    if (member.role === 'partner' && scope === '개인') {
-      addPersonalTotal(member.id, date.slice(0, 7), amount);
-    } else {
-      const transaction: Transaction = {
-        id, date, amount, category, scope, memberId: member.id, merchant, memo,
-        source: token.kind === 'device' ? '단축어' : '웹',
-      };
-      store.transactions.append(transaction);
-    }
+    if (keepsTotalOnly(member, input.scope)) addPersonalTotal(member.id, input.date.slice(0, 7), input.amount);
+    else store.transactions.append({ id, ...input, memberId: member.id, source: token.kind === 'device' ? '단축어' : '웹' });
     store.requests.append({ id });
     return { duplicate: false };
+  }
+
+  function updateTransaction(member: Member, request: Request) {
+    const id = text(request, 'id', 100, 1);
+    const input = transactionInput(request);
+    const isMine = (row: Transaction) => row.id === id && row.memberId === member.id;
+    const changed = keepsTotalOnly(member, input.scope)
+      ? store.transactions.remove(isMine) > 0 : store.transactions.update(isMine, input);
+    if (!changed) throw new ApiError('NOT_FOUND', '내가 쓴 지출만 고칠 수 있습니다');
+    if (keepsTotalOnly(member, input.scope)) addPersonalTotal(member.id, input.date.slice(0, 7), input.amount);
+    return {};
+  }
+
+  function deleteTransaction(member: Member, request: Request) {
+    const id = text(request, 'id', 100, 1);
+    const removed = store.transactions.remove((row) => row.id === id && row.memberId === member.id);
+    if (!removed) throw new ApiError('NOT_FOUND', '내가 쓴 지출만 지울 수 있습니다');
+    return {};
+  }
+
+  function setPersonalTotal(member: Member, request: Request) {
+    if (member.role !== 'partner') throw new ApiError('FORBIDDEN', '개인 지출은 내역에서 고쳐 주세요');
+    const month = text(request, 'month', 7);
+    if (!isValidMonth(month)) throw new ApiError('INVALID_INPUT', '달을 확인해 주세요');
+    const total = wonOrZero(request.total, '개인 합계');
+    store.personalTotals.remove((row) => row.month === month && row.memberId === member.id);
+    store.personalTotals.append({ month, memberId: member.id, total });
+    return {};
   }
 
   function listTransactions(request: Request) {
@@ -132,12 +131,16 @@ export function createApi(deps: ApiDeps): Api {
     const month = text(request, 'month', 7);
     if (!isValidMonth(month)) throw new ApiError('INVALID_INPUT', '조회할 달을 확인해 주세요');
     const transactions = store.transactions.all()
-      .filter((row) => row.date.startsWith(`${month}-`) && (row.scope === '공동' || row.memberId === member.id))
+      .filter((row) => row.date.startsWith(`${month}-`) && canSeeTransaction(member, row))
       .sort((a, b) => b.date.localeCompare(a.date));
     const personalTotal = store.personalTotals.all()
       .find((row) => row.month === month && row.memberId === member.id)?.total ?? 0;
     return { transactions, personalTotal };
   }
+
+  /** 로그인한 본인에게만 허용하는 요청. 단축어 토큰은 받지 않는다. */
+  const signedIn = (action: (member: Member, request: Request) => unknown) =>
+    (request: Request) => action(session(request).member, request);
 
   const actions = new Map<string, (request: Request) => unknown>([
     ['login', login],
@@ -152,6 +155,15 @@ export function createApi(deps: ApiDeps): Api {
     }],
     ['addTransaction', addTransaction],
     ['listTransactions', listTransactions],
+    ['updateTransaction', signedIn(updateTransaction)],
+    ['deleteTransaction', signedIn(deleteTransaction)],
+    ['setPersonalTotal', signedIn(setPersonalTotal)],
+    ['overview', signedIn(planning.overview)],
+    ['saveBudgets', signedIn(planning.saveBudgets)],
+    ['saveAsset', signedIn(planning.saveAsset)],
+    ['deleteAsset', signedIn(planning.deleteAsset)],
+    ['saveGoal', signedIn(planning.saveGoal)],
+    ['savePlan', signedIn(planning.savePlan)],
     ['createDeviceToken', (request) => {
       const { member } = session(request);
       return issueToken(member.id, 'device', text(request, 'label', 40, 1), '');
