@@ -52,7 +52,12 @@ export function setupSettings({ save }: Actions) {
     save($<HTMLButtonElement>('asset-delete'), 'deleteAsset', { id: editing }, '자산을 지웠습니다.', () => editAsset(null));
   });
 
-  const render = ({ budgets, plan, goal, assets }: Overview): void => {
+  const render = ({ role, budgets, plan, goal, assets }: Overview): void => {
+    const isPartner = role === 'partner';
+    $('partner-notice').hidden = !isPartner;
+    $<HTMLOptionElement>('asset-private').disabled = isPartner;
+    $('assets-help').textContent = isPartner ? '집 자금만 등록하세요. 두 사람이 함께 봅니다.'
+      : '집 자금은 두 사람이 함께 보고, 그 밖의 자산은 나만 봅니다.';
     if (!unsaved.has('budget-form')) $('budget-fields').replaceChildren(...budgets.filter(({ kind }) => kind !== '적립').map(({ key, amount }) => {
       const input = element('input');
       input.name = key;

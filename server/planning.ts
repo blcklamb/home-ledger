@@ -75,6 +75,8 @@ export function createPlanning(store: Store, now: () => Date, newId: () => strin
     const name = text(request, 'name', 40, 1);
     const purpose = text(request, 'purpose', 2);
     if (purpose !== '집' && purpose !== '기타') throw new ApiError('INVALID_INPUT', '자산의 용도를 확인해 주세요');
+    // 시트 주인은 모든 탭을 볼 수 있어, 상대방의 비공개 자산은 받지 않는다.
+    if (member.role === 'partner' && purpose !== '집') throw new ApiError('INVALID_INPUT', '집 자금만 등록할 수 있습니다');
     const balance = wonOrZero(request.balance, '잔액');
     const given = text(request, 'id', 40);
     if (given && !store.assets.all().some((row) => row.id === given && row.memberId === member.id)) {

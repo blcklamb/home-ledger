@@ -81,6 +81,10 @@
       </div>
 
       <div id="view-settings" data-view hidden>
+      <section id="partner-notice" aria-labelledby="partner-title" hidden>
+        <h2 id="partner-title">저장되는 내용</h2>
+        <p class="muted">이 가계부는 함께 쓰는 사람의 구글 시트에 저장됩니다. 공동 지출, 집 자금, 월 예산, 저축 계획과 개인 지출의 월 합계는 시트 주인이 볼 수 있습니다. 개인 지출의 사용처와 분류는 저장하지 않습니다.</p>
+      </section>
       <section aria-labelledby="budget-form-title">
         <h2 id="budget-form-title">월 예산</h2>
         <p class="muted">내가 쓴 지출만 이 예산에서 뺍니다. 하루에 쓸 돈은 식비·생활과 용돈으로 계산합니다.</p>
@@ -88,13 +92,13 @@
       </section>
       <section aria-labelledby="assets-title">
         <h2 id="assets-title">자산</h2>
-        <p class="muted">집 자금은 두 사람이 함께 보고, 그 밖의 자산은 나만 봅니다.</p>
+        <p id="assets-help" class="muted"></p>
         <ul id="assets"></ul>
         <form id="asset-form" class="fields">
           <label for="asset-name">이름</label>
           <input id="asset-name" maxlength="40" autocomplete="off" placeholder="예: 적금" required>
           <div class="pair">
-            <div><label for="asset-purpose">용도</label><select id="asset-purpose"><option value="집">집 자금</option><option value="기타">나만 보는 자산</option></select></div>
+            <div><label for="asset-purpose">용도</label><select id="asset-purpose"><option value="집">집 자금</option><option id="asset-private" value="기타">나만 보는 자산</option></select></div>
             <div><label for="asset-balance">현재 잔액 (원)</label><input id="asset-balance" data-money inputmode="numeric" autocomplete="off" required></div>
           </div>
           <button id="asset-submit" class="primary" type="submit">자산 추가</button>

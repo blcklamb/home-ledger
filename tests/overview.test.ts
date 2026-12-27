@@ -96,6 +96,20 @@ describe('자산과 집 자금', () => {
     expect(overview(partner).homeFund).toBe(0);
   });
 
+  it('상대방의 집 자금 외 자산은 시트 주인이 볼 수 있으므로 저장하지 않는다', () => {
+    expect(save(partner, { purpose: '기타' }).error.code).toBe('INVALID_INPUT');
+    const { id } = save(partner, { balance: 2_000_000 }).data;
+    expect(save(partner, { id, purpose: '기타' }).error.code).toBe('INVALID_INPUT');
+    expect(book.store.assets.all()).toMatchObject([{ purpose: '집', balance: 2_000_000 }]);
+  });
+
+  it('두 사람의 집 자금을 합쳐 양쪽에 같은 금액으로 보여준다', () => {
+    save(owner, { balance: 4_000_000 });
+    save(partner, { balance: 2_500_000 });
+    expect(overview(owner).homeFund).toBe(6_500_000);
+    expect(overview(partner).homeFund).toBe(6_500_000);
+  });
+
   it('상대방의 자산은 고치거나 지울 수 없다', () => {
     const { id } = save(owner, {}).data;
     expect(save(partner, { id, balance: 0 }).error.code).toBe('NOT_FOUND');
@@ -175,6 +189,25 @@ describe('거래 수정과 삭제', () => {
     expect(partner.call('setPersonalTotal', { month: '2027-04', total: 3_000 }).ok).toBe(true);
     expect(book.store.personalTotals.all()[0]?.total).toBe(3_000);
     expect(owner.call('setPersonalTotal', { month: '2027-04', total: 1 }).error.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('상대방의 개인 지출', () => {
+  it('단축어로 보낸 개인 지출도 사용처 없이 합계만 남고, 내 요약에는 나오지 않는다', () => {
+    const token = partner.call('createDeviceToken', { label: '상대방 폰' }).data.token;
+    partner.add({ token, amount: '12,000', category: '의료·건강', merchant: '비밀병원', memo: '비밀메모' });
+    partner.add({ token, amount: 8_000, category: '쇼핑·미용' });
+    expect(book.store.personalTotals.all()).toEqual([{ month: '2027-04', memberId: 'partner', total: 20_000 }]);
+    expect(JSON.stringify([book.store.transactions.all(), book.store.requests.all(), book.store.personalTotals.all()]))
+      .not.toMatch(/비밀|의료|쇼핑/);
+    expect(overview(partner).personalTotal).toBe(20_000);
+    expect(overview(owner)).toMatchObject({ personalTotal: 0, transactions: [] });
+  });
+
+  it('지난달 날짜로 적은 개인 지출은 지난달 합계에 더한다', () => {
+    partner.add({ amount: 1_000, scope: '개인', date: '2027-03-31' });
+    partner.add({ amount: 2_000, scope: '개인', date: '2027-04-01' });
+    expect(book.store.personalTotals.all().map((row) => [row.month, row.total])).toEqual([['2027-03', 1_000], ['2027-04', 2_000]]);
   });
 });
 
